@@ -32,7 +32,7 @@ export default function AuditLogViewer() {
 
   const { data: logs = [], isLoading, error } = useQuery({
     queryKey: ["admin-audit-logs"],
-    queryFn: () => adminApi.listAuditLogs({ limit: 100 }),
+    queryFn: () => adminApi.listAuditLogs(),
   });
 
   const { data: accounts = [] } = useQuery({

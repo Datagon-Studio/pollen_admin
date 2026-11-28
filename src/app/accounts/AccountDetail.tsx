@@ -149,7 +149,7 @@ export default function AccountDetail() {
 
   const { data: auditLogs = [], isLoading: auditLoading } = useQuery({
     queryKey: ["admin-audit-logs", id],
-    queryFn: () => adminApi.listAuditLogs({ accountId: id!, limit: 100 }),
+    queryFn: () => adminApi.listAuditLogs({ accountId: id! }),
     enabled: !!id && activeTab === "audit",
   });
 

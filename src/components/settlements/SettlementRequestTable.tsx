@@ -27,6 +27,10 @@ export function SettlementRequestTable({
         return request.fund_name;
       case "amount":
         return Number(request.amount);
+      case "fee":
+        return Number(request.settlement_fee);
+      case "settlement":
+        return Number(request.settlement_amount);
       case "status":
         return request.status;
       default:
@@ -52,7 +56,9 @@ export function SettlementRequestTable({
             {!hideFund && (
               <SortableTh label="Fund" column="fund" sortColumn={requestSort.sortColumn} sortDirection={requestSort.sortDirection} onSort={requestSort.onSort} />
             )}
-            <SortableTh label="Amount (GHS)" column="amount" align="right" sortColumn={requestSort.sortColumn} sortDirection={requestSort.sortDirection} onSort={requestSort.onSort} />
+            <SortableTh label="Requested amount" column="amount" align="right" sortColumn={requestSort.sortColumn} sortDirection={requestSort.sortDirection} onSort={requestSort.onSort} />
+            <SortableTh label="Settlement fee" column="fee" align="right" sortColumn={requestSort.sortColumn} sortDirection={requestSort.sortDirection} onSort={requestSort.onSort} />
+            <SortableTh label="Settlement amount" column="settlement" align="right" sortColumn={requestSort.sortColumn} sortDirection={requestSort.sortDirection} onSort={requestSort.onSort} />
             <SortableTh label="Status" column="status" sortColumn={requestSort.sortColumn} sortDirection={requestSort.sortDirection} onSort={requestSort.onSort} />
             <th className="p-3" />
           </tr>
@@ -65,8 +71,14 @@ export function SettlementRequestTable({
                 <td className="p-3 font-medium">{request.account_name}</td>
               )}
               {!hideFund && <td className="p-3">{request.fund_name}</td>}
-              <td className="p-3 text-right font-semibold">
+              <td className="p-3 text-right">
                 {formatAmount(Number(request.amount))}
+              </td>
+              <td className="p-3 text-right">
+                {formatAmount(Number(request.settlement_fee || 0))}
+              </td>
+              <td className="p-3 text-right font-semibold">
+                {formatAmount(Number(request.settlement_amount || 0))}
               </td>
               <td className="p-3">
                 <StatusBadge status={request.status} />
