@@ -163,6 +163,7 @@ export interface AccountStaffMember {
   full_name: string | null;
   phone_number: string | null;
   account_role: string;
+  pages?: string[];
   linked_at: string;
 }
 
@@ -607,6 +608,24 @@ export const adminApi = {
       throw new Error(response.error || "Failed to load contribution");
     }
     return response.data;
+  },
+
+  async addClientPerson(
+    accountId: string,
+    input: {
+      fullName: string;
+      email: string;
+      role: "admin" | "officer" | "collector";
+      pages: string[];
+    }
+  ): Promise<void> {
+    const response = await request(`/admin/accounts/${accountId}/team`, {
+      method: "POST",
+      body: JSON.stringify({ ...input, origin: window.location.origin }),
+    });
+    if (!response.success) {
+      throw new Error(response.error || "Failed to add this person");
+    }
   },
 
   async getAccountTeam(accountId: string): Promise<AdminAccountTeam> {

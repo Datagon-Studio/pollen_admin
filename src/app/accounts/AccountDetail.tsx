@@ -21,6 +21,7 @@ import { TablePagination } from "@/components/ui/table-pagination";
 import { usePagination } from "@/hooks/usePagination";
 import { formatAmount, formatCurrency, formatDate } from "@/lib/format";
 import { EmptyState, type IllustrationName } from "@/components/ui/empty-state";
+import { ClientPersonList } from "@/components/accounts/AddClientPerson";
 
 const TAB_IDS = [
   "overview",
@@ -498,24 +499,17 @@ export default function AccountDetail() {
         )}
 
         {activeTab === "team" && (
-          <TabPanel
-            loading={teamLoading}
-            empty={!team?.managers.length && !team?.officers.length}
-            emptyLabel="No admins or collectors linked to this account"
-            illustration="collaboration"
-          >
-            <div className="grid gap-4 md:grid-cols-2">
-              <StaffCard
-                title="Account admins"
-                roleNote="Account admin"
-                members={team?.managers ?? []}
-              />
-              <StaffCard
-                title="Collectors (portal access)"
-                roleNote="Collector · Portal access"
-                members={team?.officers ?? []}
-              />
-            </div>
+          <TabPanel loading={teamLoading}>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">People on this account</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ClientPersonList
+                  people={[...(team?.managers ?? []), ...(team?.officers ?? [])]}
+                />
+              </CardContent>
+            </Card>
           </TabPanel>
         )}
 
@@ -646,50 +640,6 @@ function TabPanel({
     );
   }
   return <>{children}</>;
-}
-
-function StaffCard({
-  title,
-  roleNote,
-  members,
-}: {
-  title: string;
-  roleNote: string;
-  members: Array<{
-    user_id: string;
-    email: string;
-    full_name: string | null;
-    phone_number: string | null;
-    linked_at: string;
-  }>;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {members.length === 0 ? (
-          <p className="text-sm text-muted-foreground">None</p>
-        ) : (
-          <ul className="space-y-3 text-sm">
-            {members.map((m) => (
-              <li key={m.user_id} className="border-b last:border-0 pb-3 last:pb-0">
-                <p className="font-medium">{m.full_name || m.email}</p>
-                <p className="text-muted-foreground">{m.email}</p>
-                {m.phone_number && (
-                  <p className="text-muted-foreground text-xs">{m.phone_number}</p>
-                )}
-                <p className="text-xs text-muted-foreground mt-1">
-                  {roleNote} · Linked {formatDate(m.linked_at)}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
-  );
 }
 
 function DocButton({ label, onClick }: { label: string; onClick: () => void }) {

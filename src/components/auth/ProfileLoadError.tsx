@@ -4,6 +4,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 
+function plainMessage(message: string): string {
+  const text = message.trim();
+  if (
+    !text ||
+    /failed to fetch|networkerror|load failed|network request failed|non-json|econnrefused/i.test(text)
+  ) {
+    return "We could not reach the server. Try again in a moment.";
+  }
+  return text;
+}
+
 export function ProfileLoadError({ message }: { message: string }) {
   const navigate = useNavigate();
   const { logout } = useAuth();
@@ -15,24 +26,17 @@ export function ProfileLoadError({ message }: { message: string }) {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="max-w-lg w-full">
+      <Card className="max-w-md w-full">
         <CardHeader>
           <div className="flex items-center gap-2 text-destructive">
             <AlertCircle className="h-5 w-5" />
-            <CardTitle>Could not load staff profile</CardTitle>
+            <CardTitle>Could not open your account</CardTitle>
           </div>
-          <CardDescription>
-            You are signed in, but the portal could not verify your platform role with the API.
-          </CardDescription>
+          <CardDescription>{plainMessage(message)}</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-sm text-muted-foreground bg-muted p-3 rounded-md">{message}</p>
-          <ul className="text-sm text-muted-foreground list-disc pl-5 space-y-1">
-            <li>Preview must set <code className="text-xs">VITE_API_URL</code> to the development API. That API and this sign-in must use the same Supabase project.</li>
-            <li>In local dev, leave <code className="text-xs">VITE_API_URL</code> unset so Vite proxies <code className="text-xs">/api</code> to port 3001.</li>
-            <li>Confirm <code className="text-xs">users.role = superadmin</code> in Supabase (group admin is <code className="text-xs">admin</code>, not staff).</li>
-          </ul>
-          <Button onClick={handleBackToSignIn}>
+        <CardContent className="flex gap-2">
+          <Button onClick={() => window.location.reload()}>Try again</Button>
+          <Button variant="outline" onClick={handleBackToSignIn}>
             <LogIn className="h-4 w-4 mr-2" />
             Back to sign in
           </Button>

@@ -57,14 +57,21 @@ export async function request<T>(
       `Bearer ${session.access_token}`;
   }
 
-  const response = await fetch(url, { ...options, headers });
+  let response: Response;
+  try {
+    response = await fetch(url, { ...options, headers });
+  } catch {
+    return {
+      success: false,
+      error: "We could not reach the server. Try again in a moment.",
+    };
+  }
   const contentType = response.headers.get("content-type");
 
   if (!contentType?.includes("application/json")) {
-    const text = await response.text();
     return {
       success: false,
-      error: `Server returned non-JSON: ${response.status} ${text.slice(0, 120)}`,
+      error: "We could not reach the server. Try again in a moment.",
     };
   }
 
