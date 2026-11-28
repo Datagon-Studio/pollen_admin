@@ -288,6 +288,28 @@ export interface InviteStaffInput {
   portalOrigin?: string;
 }
 
+export interface AccountFeeOverride {
+  account_id: string;
+  account_name: string | null;
+  rate: number;
+  percent: number;
+}
+
+export interface PlatformFeesSnapshot {
+  globalRate: number;
+  globalPercent: number;
+  overrides: AccountFeeOverride[];
+}
+
+export interface AccountFeeUpdateResult {
+  account_id: string;
+  overrideRate: number | null;
+  overridePercent: number | null;
+  effectiveRate: number;
+  effectivePercent: number;
+  source: "account" | "global" | "default";
+}
+
 export const adminApi = {
   async listSettlementRequests(params?: {
     status?: SettlementRequestStatus;
@@ -615,6 +637,39 @@ export const adminApi = {
     if (!response.success) {
       throw new Error(response.error || "Failed to change role");
     }
+  },
+
+  async getSettlementFees(): Promise<PlatformFeesSnapshot> {
+    const response = await request<PlatformFeesSnapshot>("/admin/settlement-fees", { method: "GET" });
+    if (!response.success || !response.data) {
+      throw new Error(response.error || "Failed to load settlement fees");
+    }
+    return response.data;
+  },
+
+  async setGlobalSettlementFee(percent: number): Promise<{ rate: number; percent: number }> {
+    const response = await request<{ rate: number; percent: number }>("/admin/settlement-fees/global", {
+      method: "PUT",
+      body: JSON.stringify({ percent }),
+    });
+    if (!response.success || !response.data) {
+      throw new Error(response.error || "Failed to save global settlement fee");
+    }
+    return response.data;
+  },
+
+  async setAccountSettlementFee(
+    accountId: string,
+    input: { percent: number } | { clear: true }
+  ): Promise<AccountFeeUpdateResult> {
+    const response = await request<AccountFeeUpdateResult>(
+      `/admin/settlement-fees/accounts/${accountId}`,
+      { method: "PUT", body: JSON.stringify(input) }
+    );
+    if (!response.success || !response.data) {
+      throw new Error(response.error || "Failed to save account settlement fee");
+    }
+    return response.data;
   },
 
   async revokeStaff(userId: string): Promise<void> {
