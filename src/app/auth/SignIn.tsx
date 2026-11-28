@@ -4,6 +4,22 @@ import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { request } from "@/lib/api-client";
 import { useAuth } from "@/hooks/useAuth";
+import { userApi } from "@/services/user.api";
+import { isStaffRole } from "@/lib/staff-roles";
+
+function loginDetailsError(message: string): string {
+  const text = message.toLowerCase();
+  if (text.includes("invalid login") || text.includes("invalid credentials")) {
+    return "Wrong login details.";
+  }
+  if (text.includes("email not confirmed") || text.includes("not confirmed")) {
+    return "Confirm your email before signing in.";
+  }
+  if (text.includes("too many")) {
+    return "Too many sign-in attempts. Wait a moment and try again.";
+  }
+  return message;
+}
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,16 +84,23 @@ export default function SignIn() {
         email: email.trim(),
         password,
       });
-      if (signInError) throw signInError;
+      if (signInError) {
+        throw new Error(loginDetailsError(signInError.message || "Wrong login details."));
+      }
 
-      // Wait for session before routing (avoids bounce back to /signin)
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         throw new Error("Sign in succeeded but no session was created. Try again.");
       }
+
+      const profile = await userApi.getProfile();
+      if (!isStaffRole(profile.role)) {
+        await supabase.auth.signOut();
+        throw new Error("This login is not a system admin account.");
+      }
       navigate("/", { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign in failed");
+      setError(err instanceof Error ? loginDetailsError(err.message) : "Sign in failed");
     } finally {
       setLoading(false);
     }

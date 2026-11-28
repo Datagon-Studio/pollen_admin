@@ -94,6 +94,7 @@ export interface AdminMemberSummary {
   email_verified: boolean;
   membership_number: string | null;
   is_active: boolean;
+  status: "active" | "suspended";
   also_in_count: number;
   contribution_count: number;
   contribution_total: number;
@@ -448,6 +449,46 @@ export const adminApi = {
     });
     if (!response.success) {
       throw new Error(response.error || "Failed to reactivate account");
+    }
+  },
+
+  async suspendAccount(accountId: string, reason: string): Promise<void> {
+    const response = await request(`/admin/accounts/${accountId}/suspend`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+    if (!response.success) {
+      throw new Error(response.error || "Failed to suspend account");
+    }
+  },
+
+  async unsuspendAccount(accountId: string, reason: string): Promise<void> {
+    const response = await request(`/admin/accounts/${accountId}/unsuspend`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+    if (!response.success) {
+      throw new Error(response.error || "Failed to lift the suspension");
+    }
+  },
+
+  async suspendMember(memberId: string, reason: string): Promise<void> {
+    const response = await request(`/admin/members/${memberId}/suspend`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+    if (!response.success) {
+      throw new Error(response.error || "Failed to suspend membership");
+    }
+  },
+
+  async unsuspendMember(memberId: string, reason: string): Promise<void> {
+    const response = await request(`/admin/members/${memberId}/unsuspend`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+    if (!response.success) {
+      throw new Error(response.error || "Failed to lift the suspension");
     }
   },
 

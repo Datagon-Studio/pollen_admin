@@ -90,7 +90,7 @@ export default function AccountDetail() {
       case "phone":
         return member.phone;
       case "status":
-        return member.is_active ? "Active" : "Inactive";
+        return member.status === "suspended" ? "Suspended" : member.is_active ? "Active" : "Inactive";
       case "contributions":
         return member.contribution_total;
       default:
@@ -154,12 +154,18 @@ export default function AccountDetail() {
   });
 
   const statusMutation = useMutation({
-    mutationFn: async (action: "deactivate" | "reactivate") => {
+    mutationFn: async (
+      action: "deactivate" | "reactivate" | "suspend" | "unsuspend"
+    ) => {
       if (!id || !reason.trim()) throw new Error("Reason is required");
       if (action === "deactivate") {
         await adminApi.deactivateAccount(id, reason.trim());
-      } else {
+      } else if (action === "reactivate") {
         await adminApi.reactivateAccount(id, reason.trim());
+      } else if (action === "suspend") {
+        await adminApi.suspendAccount(id, reason.trim());
+      } else {
+        await adminApi.unsuspendAccount(id, reason.trim());
       }
     },
     onSuccess: () => {
@@ -213,6 +219,7 @@ export default function AccountDetail() {
   }
 
   const isActive = account.status === "active";
+  const isSuspended = account.status === "suspended";
 
   return (
     <SectionPage
@@ -285,9 +292,7 @@ export default function AccountDetail() {
             {canManagePlatform && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">
-                    {isActive ? "Deactivate account" : "Reactivate account"}
-                  </CardTitle>
+                  <CardTitle className="text-base">Account access</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 max-w-md">
                   <div className="space-y-2">
@@ -302,21 +307,46 @@ export default function AccountDetail() {
                   {actionError && (
                     <p className="text-sm text-destructive">{actionError}</p>
                   )}
-                  <Button
-                    variant={isActive ? "destructive" : "default"}
-                    disabled={statusMutation.isPending || !reason.trim()}
-                    onClick={() =>
-                      statusMutation.mutate(isActive ? "deactivate" : "reactivate")
-                    }
-                  >
-                    {statusMutation.isPending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : isActive ? (
-                      "Deactivate"
+                  <div className="flex flex-wrap gap-2">
+                    {isSuspended ? (
+                      <Button
+                        disabled={statusMutation.isPending || !reason.trim()}
+                        onClick={() => statusMutation.mutate("unsuspend")}
+                      >
+                        {statusMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          "Lift suspension"
+                        )}
+                      </Button>
                     ) : (
-                      "Reactivate"
+                      <Button
+                        variant="destructive"
+                        disabled={statusMutation.isPending || !reason.trim()}
+                        onClick={() => statusMutation.mutate("suspend")}
+                      >
+                        Suspend
+                      </Button>
                     )}
-                  </Button>
+                    {isActive ? (
+                      <Button
+                        variant="outline"
+                        disabled={statusMutation.isPending || !reason.trim()}
+                        onClick={() => statusMutation.mutate("deactivate")}
+                      >
+                        Deactivate
+                      </Button>
+                    ) : (
+                      !isSuspended && (
+                        <Button
+                          disabled={statusMutation.isPending || !reason.trim()}
+                          onClick={() => statusMutation.mutate("reactivate")}
+                        >
+                          Reactivate
+                        </Button>
+                      )
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             )}
@@ -351,7 +381,9 @@ export default function AccountDetail() {
                       </td>
                       <td className="p-3 text-muted-foreground">{m.phone}</td>
                       <td className="p-3">
-                        <StatusBadge status={m.is_active ? "active" : "inactive"} />
+                        <StatusBadge
+                          status={m.status === "suspended" ? "suspended" : m.is_active ? "active" : "inactive"}
+                        />
                       </td>
                       <td className="p-3 text-right tabular-nums">
                         {formatAmount(m.contribution_total)}

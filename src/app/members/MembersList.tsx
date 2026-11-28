@@ -65,7 +65,7 @@ export default function MembersList() {
       case "also":
         return member.also_in_count;
       case "status":
-        return member.is_active ? "Active" : "Inactive";
+        return member.status === "suspended" ? "Suspended" : member.is_active ? "Active" : "Inactive";
       case "contributions":
         return member.contribution_total;
       case "joined":
@@ -158,6 +158,7 @@ export default function MembersList() {
             <option value="all">All verification</option>
             <option value="verified">Verified</option>
             <option value="unverified">Unverified</option>
+            <option value="suspended">Suspended</option>
           </select>
           {hasActiveFilters && (
             <Button type="button" variant="ghost" onClick={clearFilters}>
@@ -244,7 +245,9 @@ export default function MembersList() {
                         {m.also_in_count > 0 ? `+${m.also_in_count} groups` : "—"}
                       </td>
                       <td className="p-3">
-                        <StatusBadge status={m.is_active ? "active" : "inactive"} />
+                        <StatusBadge
+                          status={m.status === "suspended" ? "suspended" : m.is_active ? "active" : "inactive"}
+                        />
                       </td>
                       <td className="p-3 text-right tabular-nums">
                         <div>{m.contribution_count}</div>
@@ -322,6 +325,7 @@ function matchesMemberFilters(
 
   if (filters.verifiedFilter === "verified" && !m.is_active) return false;
   if (filters.verifiedFilter === "unverified" && m.is_active) return false;
+  if (filters.verifiedFilter === "suspended" && m.status !== "suspended") return false;
 
   return true;
 }
