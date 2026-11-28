@@ -180,6 +180,17 @@ export default function AccountDetail() {
     },
   });
 
+  const runStatusAction = (
+    action: "deactivate" | "reactivate" | "suspend" | "unsuspend"
+  ) => {
+    if (!reason.trim()) {
+      setActionError("Enter a reason first.");
+      return;
+    }
+    setActionError(null);
+    statusMutation.mutate(action);
+  };
+
   const openKycDocument = async (path: string) => {
     try {
       setKycDocError(null);
@@ -302,6 +313,7 @@ export default function AccountDetail() {
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
                       placeholder="Why is this status changing?"
+                      disabled={statusMutation.isPending}
                     />
                   </div>
                   {actionError && (
@@ -310,11 +322,15 @@ export default function AccountDetail() {
                   <div className="flex flex-wrap gap-2">
                     {isSuspended ? (
                       <Button
-                        disabled={statusMutation.isPending || !reason.trim()}
-                        onClick={() => statusMutation.mutate("unsuspend")}
+                        disabled={statusMutation.isPending}
+                        onClick={() => runStatusAction("unsuspend")}
                       >
-                        {statusMutation.isPending ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
+                        {statusMutation.isPending &&
+                        statusMutation.variables === "unsuspend" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Lifting suspension…
+                          </>
                         ) : (
                           "Lift suspension"
                         )}
@@ -322,27 +338,51 @@ export default function AccountDetail() {
                     ) : (
                       <Button
                         variant="destructive"
-                        disabled={statusMutation.isPending || !reason.trim()}
-                        onClick={() => statusMutation.mutate("suspend")}
+                        disabled={statusMutation.isPending}
+                        onClick={() => runStatusAction("suspend")}
                       >
-                        Suspend
+                        {statusMutation.isPending &&
+                        statusMutation.variables === "suspend" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Suspending…
+                          </>
+                        ) : (
+                          "Suspend"
+                        )}
                       </Button>
                     )}
                     {isActive ? (
                       <Button
                         variant="outline"
-                        disabled={statusMutation.isPending || !reason.trim()}
-                        onClick={() => statusMutation.mutate("deactivate")}
+                        disabled={statusMutation.isPending}
+                        onClick={() => runStatusAction("deactivate")}
                       >
-                        Deactivate
+                        {statusMutation.isPending &&
+                        statusMutation.variables === "deactivate" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Deactivating…
+                          </>
+                        ) : (
+                          "Deactivate"
+                        )}
                       </Button>
                     ) : (
                       !isSuspended && (
                         <Button
-                          disabled={statusMutation.isPending || !reason.trim()}
-                          onClick={() => statusMutation.mutate("reactivate")}
+                          disabled={statusMutation.isPending}
+                          onClick={() => runStatusAction("reactivate")}
                         >
-                          Reactivate
+                          {statusMutation.isPending &&
+                          statusMutation.variables === "reactivate" ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Reactivating…
+                            </>
+                          ) : (
+                            "Reactivate"
+                          )}
                         </Button>
                       )
                     )}

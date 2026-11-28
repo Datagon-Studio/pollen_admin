@@ -153,18 +153,29 @@ export default function MemberDetail() {
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Why is this membership changing?"
+                disabled={statusMutation.isPending}
               />
             </div>
             {actionError && <p className="text-sm text-destructive">{actionError}</p>}
             <Button
               variant={member.status === "suspended" ? "default" : "destructive"}
-              disabled={statusMutation.isPending || !reason.trim()}
-              onClick={() =>
-                statusMutation.mutate(member.status === "suspended" ? "unsuspend" : "suspend")
-              }
+              disabled={statusMutation.isPending}
+              onClick={() => {
+                if (!reason.trim()) {
+                  setActionError("Enter a reason first.");
+                  return;
+                }
+                setActionError(null);
+                statusMutation.mutate(
+                  member.status === "suspended" ? "unsuspend" : "suspend"
+                );
+              }}
             >
               {statusMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {member.status === "suspended" ? "Lifting suspension…" : "Suspending…"}
+                </>
               ) : member.status === "suspended" ? (
                 "Lift suspension"
               ) : (
