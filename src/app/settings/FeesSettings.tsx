@@ -1,23 +1,52 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Percent, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { SectionPage } from "@/components/pages/SectionPage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmptyState } from "@/components/ui/empty-state";
-import { TableExportMenu } from "@/components/export/TableExportMenu";
-import { adminApi, type AccountFeeOverride } from "@/services/admin.api";
-import type { ExportColumn } from "@/lib/export";
+import { Tabs } from "@/components/ui/tabs";
+import { adminApi, type PlatformFeesSnapshot } from "@/services/admin.api";
 
-const FEES_QUERY_KEY = ["admin-fees"] as const;
+type FeeKind = "transaction" | "settlement";
 
-const FEE_OVERRIDE_EXPORT_COLUMNS: ExportColumn<AccountFeeOverride>[] = [
-  { header: "Account", value: (row) => row.account_name || "Unnamed account" },
-  { header: "Account ID", value: (row) => row.account_id },
-  { header: "Fee %", value: (row) => row.percent },
-];
+const COPY: Record<
+  FeeKind,
+  {
+    label: string;
+    queryKey: readonly string[];
+    load: () => Promise<PlatformFeesSnapshot>;
+    saveGlobal: (percent: number) => Promise<{ rate: number; percent: number }>;
+    saveAccount: (accountId: string, percent: number) => Promise<unknown>;
+    clearAccount: (accountId: string) => Promise<unknown>;
+    globalHint: string;
+    tableHint: string;
+  }
+> = {
+  transaction: {
+    label: "Transaction fees",
+    queryKey: ["admin-fees"],
+    load: () => adminApi.getFees(),
+    saveGlobal: (percent) => adminApi.setGlobalFee(percent),
+    saveAccount: (accountId, percent) => adminApi.setAccountFee(accountId, { percent }),
+    clearAccount: (accountId) => adminApi.setAccountFee(accountId, { clear: true }),
+    globalHint: "Charged on online contributions for every account without its own rate.",
+    tableHint: "Accounts on this list use their own transaction fee. Everyone else uses the global rate.",
+  },
+  settlement: {
+    label: "Settlement fees",
+    queryKey: ["admin-settlement-fees"],
+    load: () => adminApi.getSettlementFees(),
+    saveGlobal: (percent) => adminApi.setGlobalSettlementFee(percent),
+    saveAccount: (accountId, percent) => adminApi.setAccountSettlementFee(accountId, { percent }),
+    clearAccount: (accountId) => adminApi.setAccountSettlementFee(accountId, { clear: true }),
+    globalHint: "Deducted from settlement requests for every account without its own rate.",
+    tableHint: "Accounts on this list use their own settlement fee. Everyone else uses the global rate.",
+  },
+};
 
 const fieldClass =
   "h-10 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -30,11 +59,12 @@ function parsePercent(value: string): number | null {
   return parsed;
 }
 
-export default function FeesSettings() {
+function FeeTable({ kind }: { kind: FeeKind }) {
+  const copy = COPY[kind];
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery({
-    queryKey: FEES_QUERY_KEY,
-    queryFn: () => adminApi.getFees(),
+    queryKey: copy.queryKey,
+    queryFn: copy.load,
   });
   const { data: accounts = [] } = useQuery({
     queryKey: ["admin-accounts"],
@@ -54,7 +84,7 @@ export default function FeesSettings() {
 
   const overrideAccountIds = useMemo(
     () => new Set((data?.overrides ?? []).map((row) => row.account_id)),
-    [data?.overrides],
+    [data?.overrides]
   );
 
   const availableAccounts = useMemo(
@@ -66,48 +96,50 @@ export default function FeesSettings() {
           name: account.account_name || "Unnamed account",
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [accounts, overrideAccountIds],
+    [accounts, overrideAccountIds]
   );
 
+  const refresh = () => queryClient.invalidateQueries({ queryKey: copy.queryKey });
+
   const saveGlobal = useMutation({
-    mutationFn: (percent: number) => adminApi.setGlobalFee(percent),
+    mutationFn: copy.saveGlobal,
     onSuccess: async (result) => {
       setNotice(`Global fee saved at ${result.percent}%.`);
       setFormError("");
-      await queryClient.invalidateQueries({ queryKey: FEES_QUERY_KEY });
+      await refresh();
     },
     onError: (err) => {
       setNotice("");
-      setFormError(err instanceof Error ? err.message : "Failed to save global fee");
+      setFormError(err instanceof Error ? err.message : "Failed to save the global fee");
     },
   });
 
   const saveOverride = useMutation({
     mutationFn: (input: { accountId: string; percent: number }) =>
-      adminApi.setAccountFee(input.accountId, { percent: input.percent }),
+      copy.saveAccount(input.accountId, input.percent),
     onSuccess: async () => {
-      setNotice("Account fee override saved.");
+      setNotice("Account fee saved.");
       setFormError("");
       setAccountId("");
       setAccountPercent("");
-      await queryClient.invalidateQueries({ queryKey: FEES_QUERY_KEY });
+      await refresh();
     },
     onError: (err) => {
       setNotice("");
-      setFormError(err instanceof Error ? err.message : "Failed to save account fee");
+      setFormError(err instanceof Error ? err.message : "Failed to save the account fee");
     },
   });
 
   const clearOverride = useMutation({
-    mutationFn: (id: string) => adminApi.setAccountFee(id, { clear: true }),
+    mutationFn: copy.clearAccount,
     onSuccess: async () => {
       setNotice("Account now uses the global fee.");
       setFormError("");
-      await queryClient.invalidateQueries({ queryKey: FEES_QUERY_KEY });
+      await refresh();
     },
     onError: (err) => {
       setNotice("");
-      setFormError(err instanceof Error ? err.message : "Failed to clear account fee");
+      setFormError(err instanceof Error ? err.message : "Failed to clear the account fee");
     },
   });
 
@@ -124,7 +156,7 @@ export default function FeesSettings() {
   const onSaveOverride = (event: FormEvent) => {
     event.preventDefault();
     if (!accountId) {
-      setFormError("Choose an account for the override.");
+      setFormError("Choose an account.");
       return;
     }
     const percent = parsePercent(accountPercent);
@@ -136,11 +168,7 @@ export default function FeesSettings() {
   };
 
   return (
-    <SectionPage
-      title="Transaction fees"
-      description="Set the platform default fee for online contributions, and optional per-account overrides."
-      badge={null}
-    >
+    <div className="space-y-6">
       {(formError || notice) && (
         <p
           className={
@@ -153,35 +181,27 @@ export default function FeesSettings() {
         </p>
       )}
 
-      {isLoading && <p className="text-sm text-muted-foreground">Loading fee settings…</p>}
+      {isLoading && <p className="text-sm text-muted-foreground">Loading fees…</p>}
       {error && (
-        <Card>
-          <CardContent className="pt-6 text-sm text-destructive">
-            {error instanceof Error ? error.message : "Failed to load fee settings"}
-          </CardContent>
-        </Card>
+        <p className="text-sm text-destructive">
+          {error instanceof Error ? error.message : "Failed to load fees"}
+        </p>
       )}
 
       {data && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2">
-                <Percent className="h-4 w-4" />
-                Global fee
-              </CardTitle>
-              <CardDescription>
-                Applied to every account that does not have its own override. Currently{" "}
-                {data.globalPercent}%.
-              </CardDescription>
+              <CardTitle className="text-base">Global fee · {data.globalPercent}%</CardTitle>
+              <CardDescription>{copy.globalHint}</CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={onSaveGlobal} className="space-y-4">
+              <form onSubmit={onSaveGlobal} className="flex flex-wrap items-end gap-3">
                 <div className="space-y-2">
-                  <Label htmlFor="global-fee">Fee percent</Label>
+                  <Label htmlFor={`${kind}-global-fee`}>Fee percent</Label>
                   <div className="flex items-center gap-2">
                     <Input
-                      id="global-fee"
+                      id={`${kind}-global-fee`}
                       type="number"
                       min={0}
                       max={100}
@@ -202,17 +222,15 @@ export default function FeesSettings() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Account override</CardTitle>
-              <CardDescription>
-                Use a different rate for one organization. Leave others on the global default.
-              </CardDescription>
+              <CardTitle className="text-base">Account fees</CardTitle>
+              <CardDescription>{copy.tableHint}</CardDescription>
             </CardHeader>
-            <CardContent>
-              <form onSubmit={onSaveOverride} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="fee-account">Account</Label>
+            <CardContent className="space-y-6">
+              <form onSubmit={onSaveOverride} className="flex flex-wrap items-end gap-3">
+                <div className="space-y-2 min-w-[16rem] flex-1">
+                  <Label htmlFor={`${kind}-fee-account`}>Account</Label>
                   <select
-                    id="fee-account"
+                    id={`${kind}-fee-account`}
                     className={`${fieldClass} w-full`}
                     value={accountId}
                     onChange={(event) => setAccountId(event.target.value)}
@@ -226,10 +244,10 @@ export default function FeesSettings() {
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="account-fee">Fee percent</Label>
+                  <Label htmlFor={`${kind}-account-fee`}>Fee percent</Label>
                   <div className="flex items-center gap-2">
                     <Input
-                      id="account-fee"
+                      id={`${kind}-account-fee`}
                       type="number"
                       min={0}
                       max={100}
@@ -242,55 +260,35 @@ export default function FeesSettings() {
                   </div>
                 </div>
                 <Button type="submit" disabled={saveOverride.isPending || availableAccounts.length === 0}>
-                  {saveOverride.isPending ? "Saving…" : "Add override"}
+                  {saveOverride.isPending ? "Saving…" : "Add to table"}
                 </Button>
               </form>
-            </CardContent>
-          </Card>
 
-          <Card className="lg:col-span-2">
-            <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-              <div className="space-y-1.5">
-                <CardTitle className="text-base">Account overrides</CardTitle>
-                <CardDescription>
-                  These accounts charge a custom fee instead of the global {data.globalPercent}%.
-                </CardDescription>
-              </div>
-              <TableExportMenu
-                filename="fee-overrides"
-                title="Fee overrides"
-                subtitle={`Global fee ${data.globalPercent}%`}
-                sheetName="Overrides"
-                columns={FEE_OVERRIDE_EXPORT_COLUMNS}
-                rows={data.overrides}
-              />
-            </CardHeader>
-            <CardContent>
               {data.overrides.length === 0 ? (
                 <EmptyState
                   illustration="file-searching"
                   size="table"
-                  description="No account overrides yet. Every account uses the global fee."
+                  description="No account fees yet. Every account uses the global fee."
                 />
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto rounded-lg border">
                   <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b text-left text-muted-foreground">
-                        <th className="py-2 pr-4 font-medium">Account</th>
-                        <th className="py-2 pr-4 font-medium">Fee</th>
-                        <th className="py-2 font-medium text-right">Actions</th>
+                    <thead className="border-b bg-muted/30">
+                      <tr className="text-left">
+                        <th className="p-3 font-medium">Account</th>
+                        <th className="p-3 font-medium">Fee</th>
+                        <th className="p-3 font-medium text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="divide-y">
                       {data.overrides.map((row) => (
-                        <tr key={row.account_id} className="border-b border-border/70">
-                          <td className="py-3 pr-4">
+                        <tr key={row.account_id}>
+                          <td className="p-3">
                             <p className="font-medium">{row.account_name || "Unnamed account"}</p>
                             <p className="text-xs text-muted-foreground font-mono">{row.account_id}</p>
                           </td>
-                          <td className="py-3 pr-4 tabular-nums">{row.percent}%</td>
-                          <td className="py-3 text-right">
+                          <td className="p-3 tabular-nums">{row.percent}%</td>
+                          <td className="p-3 text-right">
                             <Button
                               type="button"
                               variant="ghost"
@@ -310,8 +308,31 @@ export default function FeesSettings() {
               )}
             </CardContent>
           </Card>
-        </div>
+        </>
       )}
+    </div>
+  );
+}
+
+export default function FeesSettings() {
+  const [params, setParams] = useSearchParams();
+  const tab: FeeKind = params.get("tab") === "settlement" ? "settlement" : "transaction";
+
+  return (
+    <SectionPage
+      title="Fees"
+      description="Set transaction fees for online contributions and settlement fees for payouts. Switch between them to edit each table."
+      badge={null}
+    >
+      <Tabs
+        tabs={[
+          { id: "transaction", label: "Transaction fees" },
+          { id: "settlement", label: "Settlement fees" },
+        ]}
+        active={tab}
+        onChange={(id) => setParams({ tab: id })}
+      />
+      <FeeTable key={tab} kind={tab} />
     </SectionPage>
   );
 }

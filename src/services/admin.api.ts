@@ -641,6 +641,39 @@ export const adminApi = {
     }
   },
 
+  async getFees(): Promise<PlatformFeesSnapshot> {
+    const response = await request<PlatformFeesSnapshot>("/admin/fees", { method: "GET" });
+    if (!response.success || !response.data) {
+      throw new Error(response.error || "Failed to load transaction fees");
+    }
+    return response.data;
+  },
+
+  async setGlobalFee(percent: number): Promise<{ rate: number; percent: number }> {
+    const response = await request<{ rate: number; percent: number }>("/admin/fees/global", {
+      method: "PUT",
+      body: JSON.stringify({ percent }),
+    });
+    if (!response.success || !response.data) {
+      throw new Error(response.error || "Failed to save global fee");
+    }
+    return response.data;
+  },
+
+  async setAccountFee(
+    accountId: string,
+    input: { percent: number } | { clear: true }
+  ): Promise<AccountFeeUpdateResult> {
+    const response = await request<AccountFeeUpdateResult>(`/admin/fees/accounts/${accountId}`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+    if (!response.success || !response.data) {
+      throw new Error(response.error || "Failed to save account fee");
+    }
+    return response.data;
+  },
+
   async getSettlementFees(): Promise<PlatformFeesSnapshot> {
     const response = await request<PlatformFeesSnapshot>("/admin/settlement-fees", { method: "GET" });
     if (!response.success || !response.data) {
