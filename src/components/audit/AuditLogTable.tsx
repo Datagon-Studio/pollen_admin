@@ -71,13 +71,31 @@ function actorLabel(log: AuditLogEntry): string {
   return log.actor_name?.trim() || log.actor_email || "System";
 }
 
+const DETAIL_LABELS: Record<string, string> = {
+  fund_name: "Fund",
+  fund_id: "Fund ID",
+  member_name: "Member",
+  member_id: "Member ID",
+  contributor_name: "Contributor",
+  payment_reference: "Payment reference",
+  account_name: "Account",
+};
+
 function detailEntries(log: AuditLogEntry): Array<[string, string]> {
   const details = log.action_details;
   if (!details) return [];
+  const hidden = new Set(["method", "path", "status_code"]);
+  // Prefer human-readable names when present.
+  if (details.fund_name) hidden.add("fund_id");
+  if (details.member_name) hidden.add("member_id");
+  if (details.member_name && details.contributor_name === details.member_name) {
+    hidden.add("contributor_name");
+  }
+
   return Object.entries(details)
-    .filter(([key, value]) => !["method", "path", "status_code"].includes(key) && value != null && value !== "")
+    .filter(([key, value]) => !hidden.has(key) && value != null && value !== "")
     .map(([key, value]) => {
-      const label = key.replace(/_/g, " ");
+      const label = DETAIL_LABELS[key] || key.replace(/_/g, " ");
       const text = typeof value === "number" && key === "amount" ? `GHS ${value}` : String(value);
       return [label, text] as [string, string];
     });
