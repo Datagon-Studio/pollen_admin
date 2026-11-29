@@ -6,6 +6,7 @@ import { request } from "@/lib/api-client";
 import { useAuth } from "@/hooks/useAuth";
 import { userApi } from "@/services/user.api";
 import { isStaffRole } from "@/lib/staff-roles";
+import { reportAccessEvent } from "@/lib/access-events";
 
 function loginDetailsError(message: string): string {
   const text = message.toLowerCase();
@@ -85,19 +86,23 @@ export default function SignIn() {
         password,
       });
       if (signInError) {
+        void reportAccessEvent("login_failed", { email: email.trim() });
         throw new Error(loginDetailsError(signInError.message || "Wrong login details."));
       }
 
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
+        void reportAccessEvent("login_failed", { email: email.trim() });
         throw new Error("Sign in succeeded but no session was created. Try again.");
       }
 
       const profile = await userApi.getProfile();
       if (!isStaffRole(profile.role)) {
         await supabase.auth.signOut();
+        void reportAccessEvent("login_failed", { email: email.trim() });
         throw new Error("This login is not a system admin account.");
       }
+      void reportAccessEvent("login", { email: email.trim() });
       navigate("/", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? loginDetailsError(err.message) : "Sign in failed");

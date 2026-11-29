@@ -205,6 +205,8 @@ export interface AuditLogEntry {
   status: string;
   error_message: string | null;
   created_at: string;
+  actor_name?: string | null;
+  actor_email?: string | null;
 }
 
 export type SettlementRequestStatus =

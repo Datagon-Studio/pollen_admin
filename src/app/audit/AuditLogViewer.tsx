@@ -92,7 +92,7 @@ export default function AuditLogViewer() {
   return (
     <SectionPage
       title="Audit log"
-      description="Platform-wide activity trail. Filter by account, category, action, or status."
+      description="Platform-wide audit trail. Login, logout, and every change across all accounts."
       phase="ready"
     >
       <div className="flex flex-col gap-3">
@@ -183,7 +183,7 @@ export default function AuditLogViewer() {
       {!isLoading && !error && (
         <>
           <p className="text-sm text-muted-foreground">
-            Showing {filtered.length} of {logs.length} events (latest 100)
+            Showing {filtered.length} of {logs.length} events
           </p>
           <AuditLogTable
             logs={filtered}
@@ -217,6 +217,9 @@ function matchesAuditFilters(
     const haystack = [
       log.action_type,
       log.action_category,
+      log.actor_name ?? "",
+      log.actor_email ?? "",
+      log.ip_address ?? "",
       filters.accountName,
       log.account_id ?? "",
       log.entity_id ?? "",
