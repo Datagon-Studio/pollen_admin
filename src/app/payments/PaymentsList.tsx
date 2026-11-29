@@ -142,10 +142,18 @@ export default function PaymentsList() {
             }
           />
           <SummaryCard
-            label="Failed / abandoned"
-            value={summary.failed + summary.abandoned}
-            active={statusFilter === "failed" || statusFilter === "abandoned"}
+            label="Failed"
+            value={summary.failed}
+            active={statusFilter === "failed"}
             onClick={() => setStatusFilter(statusFilter === "failed" ? "all" : "failed")}
+          />
+          <SummaryCard
+            label="Abandoned"
+            value={summary.abandoned}
+            active={statusFilter === "abandoned"}
+            onClick={() =>
+              setStatusFilter(statusFilter === "abandoned" ? "all" : "abandoned")
+            }
           />
         </div>
       )}
