@@ -230,7 +230,7 @@ export default function PaymentsList() {
       {error && (
         <Card>
           <CardContent className="pt-6 text-sm text-destructive">
-            {error instanceof Error ? error.message : "Failed to load payments"}
+            {error instanceof Error ? error.message : "Failed to load transaction audit"}
           </CardContent>
         </Card>
       )}
