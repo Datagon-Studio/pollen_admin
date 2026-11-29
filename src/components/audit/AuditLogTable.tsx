@@ -77,7 +77,7 @@ function detailEntries(log: AuditLogEntry): Array<[string, string]> {
   return Object.entries(details)
     .filter(([key, value]) => !["method", "path", "status_code"].includes(key) && value != null && value !== "")
     .map(([key, value]) => {
-      const label = key.replaceAll("_", " ");
+      const label = key.replace(/_/g, " ");
       const text = typeof value === "number" && key === "amount" ? `GHS ${value}` : String(value);
       return [label, text] as [string, string];
     });
