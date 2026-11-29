@@ -112,7 +112,7 @@ export default function PaymentsList() {
 
   return (
     <SectionPage
-      title="Payments"
+      title="Transaction audit"
       description="Paystack attempts across all accounts. Pending rows are reconciled automatically; verify is recovery."
       phase="ready"
     >
@@ -209,10 +209,10 @@ export default function PaymentsList() {
           )}
           <div className="ml-auto">
             <TableExportMenu
-              filename="payments"
-              title="Payments"
+              filename="transaction-audit"
+              title="Transaction audit"
               subtitle={`Showing ${filtered.length} of ${payments.length} rows`}
-              sheetName="Payments"
+              sheetName="Transaction audit"
               columns={PAYMENT_EXPORT_COLUMNS}
               rows={paymentSort.sorted}
               disabled={isLoading || !!error}
@@ -305,8 +305,8 @@ export default function PaymentsList() {
                         size="table"
                         description={
                           hasActiveFilters
-                            ? "No payments match your filters"
-                            : "No payments found"
+                            ? "No transactions match your filters"
+                            : "No transactions found"
                         }
                       />
                     </td>

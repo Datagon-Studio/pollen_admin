@@ -43,7 +43,7 @@ export default function PaymentDetail() {
 
   if (isLoading) {
     return (
-      <SectionPage title="Payment detail" description="Loading…">
+      <SectionPage title="Transaction detail" description="Loading…">
         <div className="flex justify-center py-16">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
@@ -53,15 +53,15 @@ export default function PaymentDetail() {
 
   if (error || !p) {
     return (
-      <SectionPage title="Payment detail" description="Not found">
+      <SectionPage title="Transaction detail" description="Not found">
         <Button asChild variant="outline" size="sm">
-          <Link to="/payments">← All payments</Link>
+          <Link to="/payments">← Transaction audit</Link>
         </Button>
         <Card className="mt-4">
           <CardContent className="pt-6">
             <EmptyState
               illustration="files-missing"
-              description={error instanceof Error ? error.message : "Payment not found"}
+              description={error instanceof Error ? error.message : "Transaction not found"}
             />
           </CardContent>
         </Card>
@@ -83,13 +83,13 @@ export default function PaymentDetail() {
             onClick={() => verifyMutation.mutate()}
             disabled={verifyMutation.isPending}
           >
-            {verifyMutation.isPending ? "Verifying…" : "Verify payment"}
+            {verifyMutation.isPending ? "Verifying…" : "Verify & record"}
           </Button>
         ) : null
       }
     >
       <Button asChild variant="outline" size="sm">
-        <Link to="/payments">← All payments</Link>
+        <Link to="/payments">← Transaction audit</Link>
       </Button>
 
       {actionError && (
