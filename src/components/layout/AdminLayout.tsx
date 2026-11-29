@@ -18,8 +18,10 @@ import {
   ScrollText,
   UserRound,
   CreditCard,
+  PanelLeft,
+  PanelLeftClose,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
@@ -27,6 +29,7 @@ import { useStaffRole } from "@/hooks/useStaffRole";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { staffRoleLabel } from "@/lib/staff-roles";
+
 type NavItem = {
   label: string;
   href: string;
@@ -54,6 +57,7 @@ const navItems: NavItem[] = [
 ];
 
 const envLabel = import.meta.env.VITE_APP_ENV || import.meta.env.MODE;
+const SIDEBAR_COLLAPSED_KEY = "pollean-admin-sidebar-collapsed";
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
@@ -62,7 +66,15 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const { profile, role, canMutateCompliance, canManagePlatform } = useStaffRole();
   const { theme, setTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+  });
   const isDark = theme === "dark";
+
+  useEffect(() => {
+    window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0");
+  }, [collapsed]);
 
   const visibleNav = navItems.filter((item) => {
     if (item.platformAdminOnly) return canManagePlatform;
@@ -75,7 +87,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     navigate("/signin", { replace: true });
   };
 
-  const NavLinks = () => (
+  const NavLinks = ({ iconOnly = false }: { iconOnly?: boolean }) => (
     <>
       {visibleNav.map((item) => {
         const active =
@@ -87,16 +99,19 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           <Link
             key={item.href}
             to={item.href}
+            title={iconOnly ? item.label : undefined}
+            aria-label={item.label}
             onClick={() => setMobileOpen(false)}
             className={cn(
-              "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+              "flex items-center rounded-md text-sm font-medium transition-colors",
+              iconOnly ? "justify-center px-2 py-2.5" : "gap-3 px-3 py-2",
               active
                 ? "bg-sidebar-accent text-sidebar-accent-foreground"
                 : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             )}
           >
             <Icon className="h-4 w-4 shrink-0" />
-            {item.label}
+            {!iconOnly && <span className="truncate">{item.label}</span>}
           </Link>
         );
       })}
@@ -106,16 +121,102 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen overflow-hidden bg-background">
       {/* Desktop sidebar */}
-      <aside className="hidden h-full w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border md:flex">
-        <div className="h-14 px-4 border-b border-sidebar-border flex flex-col justify-center shrink-0">
-          <p className="font-semibold tracking-tight leading-tight">Pollean Admin</p>
-          <p className="text-xs text-sidebar-foreground/60 leading-tight">System operations</p>
+      <aside
+        className={cn(
+          "hidden h-full shrink-0 flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border md:flex transition-[width] duration-200",
+          collapsed ? "w-14" : "w-60"
+        )}
+      >
+        <div
+          className={cn(
+            "h-14 border-b border-sidebar-border flex shrink-0",
+            collapsed ? "items-center justify-center px-1" : "items-center justify-between gap-2 px-3"
+          )}
+        >
+          {!collapsed && (
+            <div className="min-w-0">
+              <p className="font-semibold tracking-tight leading-tight truncate">Pollean Admin</p>
+              <p className="text-xs text-sidebar-foreground/60 leading-tight truncate">
+                System operations
+              </p>
+            </div>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 shrink-0 text-sidebar-foreground/70 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent"
+            onClick={() => setCollapsed((value) => !value)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? (
+              <PanelLeft className="h-4 w-4" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" />
+            )}
+          </Button>
         </div>
-        <nav className="flex-1 p-3 space-y-1">
-          <NavLinks />
+        <nav className={cn("flex-1 space-y-1 overflow-y-auto", collapsed ? "p-1.5" : "p-3")}>
+          <NavLinks iconOnly={collapsed} />
         </nav>
-        <div className="p-4 border-t border-sidebar-border text-xs text-sidebar-foreground/60">
-          Platform-wide · GHS · Africa/Accra
+        <div
+          className={cn(
+            "border-t border-sidebar-border shrink-0",
+            collapsed ? "p-1.5" : "p-3 space-y-3"
+          )}
+        >
+          {!collapsed ? (
+            <button
+              type="button"
+              onClick={() => setTheme(isDark ? "light" : "dark")}
+              className="w-full flex items-center justify-between gap-3 rounded-md border border-sidebar-border bg-sidebar-accent/40 px-3 py-2 text-left hover:bg-sidebar-accent transition-colors"
+              aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                {isDark ? (
+                  <Moon className="h-4 w-4 shrink-0" />
+                ) : (
+                  <Sun className="h-4 w-4 shrink-0" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-sm font-medium leading-tight">Theme</p>
+                  <p className="text-xs text-sidebar-foreground/60">
+                    {isDark ? "Dark" : "Light"}
+                  </p>
+                </div>
+              </div>
+              <span
+                className={cn(
+                  "relative h-5 w-9 rounded-full transition-colors",
+                  isDark ? "bg-primary" : "bg-sidebar-foreground/20"
+                )}
+                aria-hidden
+              >
+                <span
+                  className={cn(
+                    "absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-transform",
+                    isDark ? "left-4" : "left-0.5"
+                  )}
+                />
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setTheme(isDark ? "light" : "dark")}
+              className="w-full flex items-center justify-center p-2 rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
+              aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+              title={isDark ? "Switch to light theme" : "Switch to dark theme"}
+            >
+              {isDark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            </button>
+          )}
+          {!collapsed && (
+            <p className="px-1 text-xs text-sidebar-foreground/60">
+              Platform-wide · GHS · Africa/Accra
+            </p>
+          )}
         </div>
       </aside>
 
@@ -139,14 +240,6 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3 ml-auto">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setTheme(isDark ? "light" : "dark")}
-              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-            >
-              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </Button>
             <div className="text-right hidden sm:block">
               <p className="text-sm font-medium leading-tight">
                 {profile?.full_name || profile?.email || "Staff"}

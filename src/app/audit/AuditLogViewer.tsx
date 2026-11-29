@@ -44,7 +44,7 @@ const categories = [
   { value: "EXPENSE", label: "Expense" },
   { value: "ACCOUNT", label: "Account" },
   { value: "AUTH", label: "Auth" },
-  { value: "SYSTEM", label: "System" },
+  { value: "SYSTEM", label: "Platform" },
 ];
 
 export default function AuditLogViewer() {
