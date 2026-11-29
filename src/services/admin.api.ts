@@ -98,6 +98,7 @@ export interface AdminMemberSummary {
   email_verified: boolean;
   membership_number: string | null;
   is_active: boolean;
+  status: "active" | "suspended";
   also_in_count: number;
   contribution_count: number;
   contribution_total: number;
@@ -214,6 +215,7 @@ export interface AccountStaffMember {
   full_name: string | null;
   phone_number: string | null;
   account_role: string;
+  pages?: string[];
   linked_at: string;
 }
 
@@ -255,6 +257,8 @@ export interface AuditLogEntry {
   status: string;
   error_message: string | null;
   created_at: string;
+  actor_name?: string | null;
+  actor_email?: string | null;
 }
 
 export type SettlementRequestStatus =
@@ -273,6 +277,8 @@ export interface AdminSettlementRequest {
   requester_name: string | null;
   requester_email: string | null;
   amount: number;
+  settlement_fee: number;
+  settlement_amount: number;
   status: SettlementRequestStatus;
   request_note: string | null;
   admin_note: string | null;
@@ -655,6 +661,46 @@ export const adminApi = {
     }
   },
 
+  async suspendAccount(accountId: string, reason: string): Promise<void> {
+    const response = await request(`/admin/accounts/${accountId}/suspend`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+    if (!response.success) {
+      throw new Error(response.error || "Failed to suspend account");
+    }
+  },
+
+  async unsuspendAccount(accountId: string, reason: string): Promise<void> {
+    const response = await request(`/admin/accounts/${accountId}/unsuspend`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+    if (!response.success) {
+      throw new Error(response.error || "Failed to lift the suspension");
+    }
+  },
+
+  async suspendMember(memberId: string, reason: string): Promise<void> {
+    const response = await request(`/admin/members/${memberId}/suspend`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+    if (!response.success) {
+      throw new Error(response.error || "Failed to suspend membership");
+    }
+  },
+
+  async unsuspendMember(memberId: string, reason: string): Promise<void> {
+    const response = await request(`/admin/members/${memberId}/unsuspend`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+    if (!response.success) {
+      throw new Error(response.error || "Failed to lift the suspension");
+    }
+  },
+
   async listMembers(params?: {
     accountId?: string;
     verified?: boolean;
@@ -815,6 +861,24 @@ export const adminApi = {
     return response.data;
   },
 
+  async addClientPerson(
+    accountId: string,
+    input: {
+      fullName: string;
+      email: string;
+      role: "admin" | "officer" | "collector";
+      pages: string[];
+    }
+  ): Promise<void> {
+    const response = await request(`/admin/accounts/${accountId}/team`, {
+      method: "POST",
+      body: JSON.stringify({ ...input, origin: window.location.origin }),
+    });
+    if (!response.success) {
+      throw new Error(response.error || "Failed to add this person");
+    }
+  },
+
   async getAccountTeam(accountId: string): Promise<AdminAccountTeam> {
     const response = await request<AdminAccountTeam>(
       `/admin/accounts/${accountId}/team`,
@@ -886,6 +950,72 @@ export const adminApi = {
     if (!response.success) {
       throw new Error(response.error || "Failed to change role");
     }
+  },
+
+  async getFees(): Promise<PlatformFeesSnapshot> {
+    const response = await request<PlatformFeesSnapshot>("/admin/fees", { method: "GET" });
+    if (!response.success || !response.data) {
+      throw new Error(response.error || "Failed to load transaction fees");
+    }
+    return response.data;
+  },
+
+  async setGlobalFee(percent: number): Promise<{ rate: number; percent: number }> {
+    const response = await request<{ rate: number; percent: number }>("/admin/fees/global", {
+      method: "PUT",
+      body: JSON.stringify({ percent }),
+    });
+    if (!response.success || !response.data) {
+      throw new Error(response.error || "Failed to save global fee");
+    }
+    return response.data;
+  },
+
+  async setAccountFee(
+    accountId: string,
+    input: { percent: number } | { clear: true }
+  ): Promise<AccountFeeUpdateResult> {
+    const response = await request<AccountFeeUpdateResult>(`/admin/fees/accounts/${accountId}`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+    if (!response.success || !response.data) {
+      throw new Error(response.error || "Failed to save account fee");
+    }
+    return response.data;
+  },
+
+  async getSettlementFees(): Promise<PlatformFeesSnapshot> {
+    const response = await request<PlatformFeesSnapshot>("/admin/settlement-fees", { method: "GET" });
+    if (!response.success || !response.data) {
+      throw new Error(response.error || "Failed to load settlement fees");
+    }
+    return response.data;
+  },
+
+  async setGlobalSettlementFee(percent: number): Promise<{ rate: number; percent: number }> {
+    const response = await request<{ rate: number; percent: number }>("/admin/settlement-fees/global", {
+      method: "PUT",
+      body: JSON.stringify({ percent }),
+    });
+    if (!response.success || !response.data) {
+      throw new Error(response.error || "Failed to save global settlement fee");
+    }
+    return response.data;
+  },
+
+  async setAccountSettlementFee(
+    accountId: string,
+    input: { percent: number } | { clear: true }
+  ): Promise<AccountFeeUpdateResult> {
+    const response = await request<AccountFeeUpdateResult>(
+      `/admin/settlement-fees/accounts/${accountId}`,
+      { method: "PUT", body: JSON.stringify(input) }
+    );
+    if (!response.success || !response.data) {
+      throw new Error(response.error || "Failed to save account settlement fee");
+    }
+    return response.data;
   },
 
   async revokeStaff(userId: string): Promise<void> {

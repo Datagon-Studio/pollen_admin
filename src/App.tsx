@@ -222,6 +222,20 @@ export default function App() {
             }
           />
 
+          <Route
+            path="/settings/fees"
+            element={
+              <StaffRoute requirePlatformAdmin>
+                <AdminLayout>
+                  <FeesSettings />
+                </AdminLayout>
+              </StaffRoute>
+            }
+          />
+          <Route
+            path="/settings/settlement-fees"
+            element={<Navigate to="/settings/fees?tab=settlement" replace />}
+          />
           <Route path="/settings" element={<Navigate to="/settings/staff" replace />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

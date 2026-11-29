@@ -1,19 +1,46 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { SectionPage } from "@/components/pages/SectionPage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ContributionTable } from "@/components/catalog/ContributionTable";
 import { adminApi } from "@/services/admin.api";
+import { useStaffRole } from "@/hooks/useStaffRole";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export default function MemberDetail() {
   const { id } = useParams<{ id: string }>();
+  const queryClient = useQueryClient();
+  const { canManagePlatform } = useStaffRole();
   const [contribScope, setContribScope] = useState<"account" | "all">("account");
+  const [reason, setReason] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const statusMutation = useMutation({
+    mutationFn: async (action: "suspend" | "unsuspend") => {
+      if (!id || !reason.trim()) throw new Error("Reason is required");
+      if (action === "suspend") {
+        await adminApi.suspendMember(id, reason.trim());
+      } else {
+        await adminApi.unsuspendMember(id, reason.trim());
+      }
+    },
+    onSuccess: () => {
+      setReason("");
+      setActionError(null);
+      queryClient.invalidateQueries({ queryKey: ["admin-member", id] });
+      queryClient.invalidateQueries({ queryKey: ["admin-members"] });
+    },
+    onError: (err) => {
+      setActionError(err instanceof Error ? err.message : "Action failed");
+    },
+  });
 
   const { data: member, isLoading, error } = useQuery({
     queryKey: ["admin-member", id, contribScope],
@@ -79,6 +106,12 @@ export default function MemberDetail() {
                 <StatusBadge status={member.is_active ? "active" : "inactive"} />
               }
             />
+            <Row
+              label="Access"
+              value={
+                <StatusBadge status={member.status === "suspended" ? "suspended" : "active"} />
+              }
+            />
             <Row label="Joined" value={formatDate(member.created_at)} />
             <Row
               label="Confirmed total (this account)"
@@ -104,6 +137,54 @@ export default function MemberDetail() {
           </CardContent>
         </Card>
       </div>
+
+      {canManagePlatform && (
+        <Card className="mt-4">
+          <CardHeader>
+            <CardTitle className="text-base">
+              {member.status === "suspended" ? "Lift suspension" : "Suspend membership"}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 max-w-md">
+            <div className="space-y-2">
+              <Label htmlFor="member-reason">Reason (required)</Label>
+              <Input
+                id="member-reason"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Why is this membership changing?"
+                disabled={statusMutation.isPending}
+              />
+            </div>
+            {actionError && <p className="text-sm text-destructive">{actionError}</p>}
+            <Button
+              variant={member.status === "suspended" ? "default" : "destructive"}
+              disabled={statusMutation.isPending}
+              onClick={() => {
+                if (!reason.trim()) {
+                  setActionError("Enter a reason first.");
+                  return;
+                }
+                setActionError(null);
+                statusMutation.mutate(
+                  member.status === "suspended" ? "unsuspend" : "suspend"
+                );
+              }}
+            >
+              {statusMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {member.status === "suspended" ? "Lifting suspension…" : "Suspending…"}
+                </>
+              ) : member.status === "suspended" ? (
+                "Lift suspension"
+              ) : (
+                "Suspend"
+              )}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {member.other_groups.length > 0 && (
         <Card className="mt-4">

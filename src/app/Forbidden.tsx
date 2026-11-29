@@ -10,7 +10,7 @@ export default function Forbidden() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { logout } = useAuth();
-  const { role, isStaff } = useStaffRole();
+  const { profile, role, isStaff } = useStaffRole();
 
   const handleBackToSignIn = async () => {
     await logout();
@@ -26,7 +26,11 @@ export default function Forbidden() {
             <ShieldOff className="h-5 w-5" />
             <CardTitle>Not authorized</CardTitle>
           </div>
-          <CardDescription>You do not have permission to view this page.</CardDescription>
+          <CardDescription>
+            {profile && !role
+              ? "This login is not a system admin account."
+              : "You do not have permission to view this page."}
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col sm:flex-row gap-2">
           <Button onClick={handleBackToSignIn} className="w-full sm:w-auto">

@@ -97,7 +97,7 @@ export default function SettlementDetail() {
                     <dd>{formatDate(data.created_at)}</dd>
                   </div>
                   <div>
-                    <dt className="text-muted-foreground">Collected on this fund</dt>
+                    <dt className="text-muted-foreground">Online payments</dt>
                     <dd>{formatCurrency(Number(data.fund_collected ?? 0))}</dd>
                   </div>
                   <div>
@@ -107,7 +107,7 @@ export default function SettlementDetail() {
                 </dl>
                 {Number(data.amount) > Number(data.fund_collected ?? 0) - Number(data.fund_disbursed ?? 0) && (
                   <p className="mt-4 text-sm text-amber-500">
-                    Requested amount is larger than the unsettled confirmed balance on this fund.
+                    Requested amount is larger than the unsettled online payments on this fund.
                   </p>
                 )}
                 {data.request_note && (

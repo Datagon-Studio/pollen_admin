@@ -22,6 +22,7 @@ import { TablePagination } from "@/components/ui/table-pagination";
 import { usePagination } from "@/hooks/usePagination";
 import { formatAmount, formatCurrency, formatDate } from "@/lib/format";
 import { EmptyState, type IllustrationName } from "@/components/ui/empty-state";
+import { ClientPersonList } from "@/components/accounts/AddClientPerson";
 
 const TAB_IDS = [
   "overview",
@@ -93,7 +94,7 @@ export default function AccountDetail() {
       case "phone":
         return member.phone;
       case "status":
-        return member.is_active ? "Active" : "Inactive";
+        return member.status === "suspended" ? "Suspended" : member.is_active ? "Active" : "Inactive";
       case "contributions":
         return member.contribution_total;
       default:
@@ -152,17 +153,23 @@ export default function AccountDetail() {
 
   const { data: auditLogs = [], isLoading: auditLoading } = useQuery({
     queryKey: ["admin-audit-logs", id],
-    queryFn: () => adminApi.listAuditLogs({ accountId: id!, limit: 100 }),
+    queryFn: () => adminApi.listAuditLogs({ accountId: id! }),
     enabled: !!id && activeTab === "audit",
   });
 
   const statusMutation = useMutation({
-    mutationFn: async (action: "deactivate" | "reactivate") => {
+    mutationFn: async (
+      action: "deactivate" | "reactivate" | "suspend" | "unsuspend"
+    ) => {
       if (!id || !reason.trim()) throw new Error("Reason is required");
       if (action === "deactivate") {
         await adminApi.deactivateAccount(id, reason.trim());
-      } else {
+      } else if (action === "reactivate") {
         await adminApi.reactivateAccount(id, reason.trim());
+      } else if (action === "suspend") {
+        await adminApi.suspendAccount(id, reason.trim());
+      } else {
+        await adminApi.unsuspendAccount(id, reason.trim());
       }
     },
     onSuccess: () => {
@@ -176,6 +183,17 @@ export default function AccountDetail() {
       setActionError(err instanceof Error ? err.message : "Action failed");
     },
   });
+
+  const runStatusAction = (
+    action: "deactivate" | "reactivate" | "suspend" | "unsuspend"
+  ) => {
+    if (!reason.trim()) {
+      setActionError("Enter a reason first.");
+      return;
+    }
+    setActionError(null);
+    statusMutation.mutate(action);
+  };
 
   const openKycDocument = async (path: string) => {
     try {
@@ -216,6 +234,7 @@ export default function AccountDetail() {
   }
 
   const isActive = account.status === "active";
+  const isSuspended = account.status === "suspended";
 
   return (
     <SectionPage
@@ -288,9 +307,7 @@ export default function AccountDetail() {
             {canManagePlatform && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">
-                    {isActive ? "Deactivate account" : "Reactivate account"}
-                  </CardTitle>
+                  <CardTitle className="text-base">Account access</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 max-w-md">
                   <div className="space-y-2">
@@ -300,26 +317,80 @@ export default function AccountDetail() {
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
                       placeholder="Why is this status changing?"
+                      disabled={statusMutation.isPending}
                     />
                   </div>
                   {actionError && (
                     <p className="text-sm text-destructive">{actionError}</p>
                   )}
-                  <Button
-                    variant={isActive ? "destructive" : "default"}
-                    disabled={statusMutation.isPending || !reason.trim()}
-                    onClick={() =>
-                      statusMutation.mutate(isActive ? "deactivate" : "reactivate")
-                    }
-                  >
-                    {statusMutation.isPending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : isActive ? (
-                      "Deactivate"
+                  <div className="flex flex-wrap gap-2">
+                    {isSuspended ? (
+                      <Button
+                        disabled={statusMutation.isPending}
+                        onClick={() => runStatusAction("unsuspend")}
+                      >
+                        {statusMutation.isPending &&
+                        statusMutation.variables === "unsuspend" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Lifting suspension…
+                          </>
+                        ) : (
+                          "Lift suspension"
+                        )}
+                      </Button>
                     ) : (
-                      "Reactivate"
+                      <Button
+                        variant="destructive"
+                        disabled={statusMutation.isPending}
+                        onClick={() => runStatusAction("suspend")}
+                      >
+                        {statusMutation.isPending &&
+                        statusMutation.variables === "suspend" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Suspending…
+                          </>
+                        ) : (
+                          "Suspend"
+                        )}
+                      </Button>
                     )}
-                  </Button>
+                    {isActive ? (
+                      <Button
+                        variant="outline"
+                        disabled={statusMutation.isPending}
+                        onClick={() => runStatusAction("deactivate")}
+                      >
+                        {statusMutation.isPending &&
+                        statusMutation.variables === "deactivate" ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Deactivating…
+                          </>
+                        ) : (
+                          "Deactivate"
+                        )}
+                      </Button>
+                    ) : (
+                      !isSuspended && (
+                        <Button
+                          disabled={statusMutation.isPending}
+                          onClick={() => runStatusAction("reactivate")}
+                        >
+                          {statusMutation.isPending &&
+                          statusMutation.variables === "reactivate" ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Reactivating…
+                            </>
+                          ) : (
+                            "Reactivate"
+                          )}
+                        </Button>
+                      )
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             )}
@@ -358,7 +429,9 @@ export default function AccountDetail() {
                       </td>
                       <td className="p-3 text-muted-foreground">{m.phone}</td>
                       <td className="p-3">
-                        <StatusBadge status={m.is_active ? "active" : "inactive"} />
+                        <StatusBadge
+                          status={m.status === "suspended" ? "suspended" : m.is_active ? "active" : "inactive"}
+                        />
                       </td>
                       <td className="p-3 text-right tabular-nums">
                         {formatAmount(m.contribution_total)}
@@ -433,24 +506,17 @@ export default function AccountDetail() {
         )}
 
         {activeTab === "team" && (
-          <TabPanel
-            loading={teamLoading}
-            empty={!team?.managers.length && !team?.officers.length}
-            emptyLabel="No admins or collectors linked to this account"
-            illustration="collaboration"
-          >
-            <div className="grid gap-4 md:grid-cols-2">
-              <StaffCard
-                title="Account admins"
-                roleNote="Account admin"
-                members={team?.managers ?? []}
-              />
-              <StaffCard
-                title="Collectors (portal access)"
-                roleNote="Collector · Portal access"
-                members={team?.officers ?? []}
-              />
-            </div>
+          <TabPanel loading={teamLoading}>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">People on this account</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ClientPersonList
+                  people={[...(team?.managers ?? []), ...(team?.officers ?? [])]}
+                />
+              </CardContent>
+            </Card>
           </TabPanel>
         )}
 
@@ -590,50 +656,6 @@ function TabPanel({
     );
   }
   return <>{children}</>;
-}
-
-function StaffCard({
-  title,
-  roleNote,
-  members,
-}: {
-  title: string;
-  roleNote: string;
-  members: Array<{
-    user_id: string;
-    email: string;
-    full_name: string | null;
-    phone_number: string | null;
-    linked_at: string;
-  }>;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {members.length === 0 ? (
-          <p className="text-sm text-muted-foreground">None</p>
-        ) : (
-          <ul className="space-y-3 text-sm">
-            {members.map((m) => (
-              <li key={m.user_id} className="border-b last:border-0 pb-3 last:pb-0">
-                <p className="font-medium">{m.full_name || m.email}</p>
-                <p className="text-muted-foreground">{m.email}</p>
-                {m.phone_number && (
-                  <p className="text-muted-foreground text-xs">{m.phone_number}</p>
-                )}
-                <p className="text-xs text-muted-foreground mt-1">
-                  {roleNote} · Linked {formatDate(m.linked_at)}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
-  );
 }
 
 function DocButton({ label, onClick }: { label: string; onClick: () => void }) {

@@ -10,6 +10,8 @@ export function useAuth() {
   const lastActivityRef = useRef(Date.now());
 
   const handleLogout = useCallback(async () => {
+    const { reportAccessEvent } = await import("@/lib/access-events");
+    await reportAccessEvent("logout");
     await supabase.auth.signOut();
     setUser(null);
     if (inactivityTimerRef.current) {

@@ -1,26 +1,37 @@
 import { useState, useEffect } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { request } from "@/lib/api-client";
 import { useAuth } from "@/hooks/useAuth";
-import { isStaffRole } from "@/lib/staff-roles";
 import { userApi } from "@/services/user.api";
+import { isStaffRole } from "@/lib/staff-roles";
+import { reportAccessEvent } from "@/lib/access-events";
+
+function loginDetailsError(message: string): string {
+  const text = message.toLowerCase();
+  if (text.includes("invalid login") || text.includes("invalid credentials")) {
+    return "Wrong login details.";
+  }
+  if (text.includes("email not confirmed") || text.includes("not confirmed")) {
+    return "Confirm your email before signing in.";
+  }
+  if (text.includes("too many")) {
+    return "Too many sign-in attempts. Wait a moment and try again.";
+  }
+  return message;
+}
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
-const GENERIC_AUTH_ERROR = "Invalid email or password.";
 
 export default function SignIn() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [searchParams] = useSearchParams();
-  const location = useLocation();
-  const locationError = (location.state as { authError?: string } | null)?.authError;
-  const [error, setError] = useState(locationError || "");
+  const [error, setError] = useState("");
   const [notice, setNotice] = useState(
     searchParams.get("reset") === "updated"
       ? "Your password has been updated. Sign in with the new password."
@@ -29,21 +40,13 @@ export default function SignIn() {
   const [loading, setLoading] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
   const navigate = useNavigate();
-  const { user, loading: authLoading, logout } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   useEffect(() => {
-    if (locationError) {
-      setError(locationError);
-      navigate(location.pathname + location.search, { replace: true, state: {} });
-    }
-  }, [locationError, location.pathname, location.search, navigate]);
-
-  useEffect(() => {
-    // Skip while a sign-in attempt is verifying staff access.
-    if (!authLoading && user && !loading) {
+    if (!authLoading && user) {
       navigate("/", { replace: true });
     }
-  }, [user, authLoading, loading, navigate]);
+  }, [user, authLoading, navigate]);
 
   const handleForgotPassword = async () => {
     setError("");
@@ -76,7 +79,6 @@ export default function SignIn() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    setNotice("");
     setLoading(true);
     try {
       const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -84,34 +86,26 @@ export default function SignIn() {
         password,
       });
       if (signInError) {
-        setError(GENERIC_AUTH_ERROR);
-        return;
+        void reportAccessEvent("login_failed", { email: email.trim() });
+        throw new Error(loginDetailsError(signInError.message || "Wrong login details."));
       }
 
-      // Wait for session before routing (avoids bounce back to /signin)
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
-        setError(GENERIC_AUTH_ERROR);
-        await logout();
-        return;
+        void reportAccessEvent("login_failed", { email: email.trim() });
+        throw new Error("Sign in succeeded but no session was created. Try again.");
       }
 
-      try {
-        const profile = await userApi.getProfile();
-        if (!isStaffRole(profile.role)) {
-          await logout();
-          setError(GENERIC_AUTH_ERROR);
-          return;
-        }
-      } catch {
-        await logout();
-        setError(GENERIC_AUTH_ERROR);
-        return;
+      const profile = await userApi.getProfile();
+      if (!isStaffRole(profile.role)) {
+        await supabase.auth.signOut();
+        void reportAccessEvent("login_failed", { email: email.trim() });
+        throw new Error("This login is not a system admin account.");
       }
-
+      void reportAccessEvent("login", { email: email.trim() });
       navigate("/", { replace: true });
-    } catch {
-      setError(GENERIC_AUTH_ERROR);
+    } catch (err) {
+      setError(err instanceof Error ? loginDetailsError(err.message) : "Sign in failed");
     } finally {
       setLoading(false);
     }

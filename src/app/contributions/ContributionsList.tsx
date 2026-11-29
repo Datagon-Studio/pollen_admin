@@ -285,7 +285,7 @@ export default function ContributionsList() {
       {!isLoading && !error && (
         <>
           <p className="text-sm text-muted-foreground">
-            Showing {filtered.length} of {contributions.length} rows (latest 500 from server)
+            Showing {filtered.length} of {contributions.length} records
           </p>
           <div className="border rounded-lg overflow-x-auto">
             <table className="w-full text-sm">
