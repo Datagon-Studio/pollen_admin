@@ -111,8 +111,8 @@ export function ContributionTable({
               </td>
               <td className="p-3 text-right tabular-nums">{formatAmount(c.amount)}</td>
               <td className="p-3">{contributionChannelLabel(c.payment_method)}</td>
-              <td className="p-3 max-w-[220px]">
-                <span className="block truncate text-muted-foreground" title={c.comment || undefined}>
+              <td className="p-3 min-w-[16rem] max-w-[28rem]">
+                <span className="block whitespace-normal break-words text-sm text-foreground">
                   {c.comment || "—"}
                 </span>
               </td>
