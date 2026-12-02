@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { adminApi } from "@/services/admin.api";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { contributionChannelLabel, formatCurrency, formatDate } from "@/lib/format";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export default function ContributionDetail() {
@@ -49,7 +49,7 @@ export default function ContributionDetail() {
   return (
     <SectionPage
       title={formatCurrency(c.amount)}
-      description={`${c.channel === "online" ? "Online" : "Manual"} contribution — read-only.`}
+      description={`${contributionChannelLabel(c.payment_method)} contribution — read-only.`}
       phase="ready"
     >
       <Button asChild variant="outline" size="sm">
@@ -70,7 +70,7 @@ export default function ContributionDetail() {
           </Row>
           <Row label="Amount" value={formatCurrency(c.amount)} />
           <Row label="Date received" value={formatDate(c.date_received)} />
-          <Row label="Channel" value={c.channel === "online" ? "Online" : "Manual"} />
+          <Row label="Channel" value={contributionChannelLabel(c.payment_method)} />
           <Row label="Payment method" value={c.payment_method || "—"} />
           <Row label="Paystack reference" value={c.payment_reference || "—"} />
           <Row label="Comment" value={c.comment || "—"} />

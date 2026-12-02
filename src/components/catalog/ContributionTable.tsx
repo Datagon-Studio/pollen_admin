@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { formatAmount, formatDate } from "@/lib/format";
+import { contributionChannelLabel, formatAmount, formatDate } from "@/lib/format";
 import { useSortedRows } from "@/lib/table-sort";
 import { SortableTh } from "@/components/ui/sortable-th";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -34,7 +34,7 @@ export function ContributionTable({
       case "amount":
         return row.amount;
       case "channel":
-        return row.channel === "online" ? "Online" : "Manual";
+        return contributionChannelLabel(row.payment_method);
       case "status":
         return row.status;
       default:
@@ -107,7 +107,7 @@ export function ContributionTable({
                 </Link>
               </td>
               <td className="p-3 text-right tabular-nums">{formatAmount(c.amount)}</td>
-              <td className="p-3 capitalize">{c.channel === "online" ? "Online" : "Manual"}</td>
+              <td className="p-3">{contributionChannelLabel(c.payment_method)}</td>
               <td className="p-3">
                 <StatusBadge
                   status={

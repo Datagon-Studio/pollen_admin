@@ -12,7 +12,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { adminApi, type AdminContributionRow } from "@/services/admin.api";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { usePagination } from "@/hooks/usePagination";
-import { formatAmount, formatDate } from "@/lib/format";
+import { contributionChannelLabel, formatAmount, formatDate } from "@/lib/format";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TableExportMenu } from "@/components/export/TableExportMenu";
 import type { ExportColumn } from "@/lib/export";
@@ -26,7 +26,7 @@ const CONTRIBUTION_EXPORT_COLUMNS: ExportColumn<AdminContributionRow>[] = [
   { header: "Account", value: (c) => c.account_name || "Unnamed" },
   { header: "Fund", value: (c) => c.fund_name || "Fund" },
   { header: "Amount (GHS)", value: (c) => formatAmount(c.amount) },
-  { header: "Channel", value: (c) => (c.channel === "online" ? "Online" : "Manual") },
+  { header: "Channel", value: (c) => contributionChannelLabel(c.payment_method) },
   { header: "Status", value: (c) => c.status },
   { header: "Reference", value: (c) => c.payment_reference || "" },
 ];
@@ -112,7 +112,7 @@ export default function ContributionsList() {
       case "amount":
         return row.amount;
       case "channel":
-        return row.channel === "online" ? "Online" : "Manual";
+        return contributionChannelLabel(row.payment_method);
       case "status":
         return row.status;
       case "reference":
@@ -223,8 +223,8 @@ export default function ContributionsList() {
             onChange={(e) => setChannelFilter(e.target.value)}
           >
             <option value="all">All channels</option>
-            <option value="online">Online</option>
-            <option value="offline">Manual</option>
+            <option value="paystack">Paystack</option>
+            <option value="manual">Manual</option>
           </select>
           <select
             aria-label="Filter by status"
@@ -358,8 +358,8 @@ export default function ContributionsList() {
                       <td className="p-3 text-right tabular-nums">
                         {formatAmount(c.amount)}
                       </td>
-                      <td className="p-3 capitalize">
-                        {c.channel === "online" ? "Online" : "Manual"}
+                      <td className="p-3">
+                        {contributionChannelLabel(c.payment_method)}
                       </td>
                       <td className="p-3">
                         <StatusBadge
@@ -439,8 +439,8 @@ function matchesContributionFilters(
   if (filters.memberFilter === "named" && !c.member_id) return false;
   if (filters.memberFilter === "anonymous" && c.member_id) return false;
 
-  if (filters.channelFilter === "online" && c.channel !== "online") return false;
-  if (filters.channelFilter === "offline" && c.channel !== "offline") return false;
+  if (filters.channelFilter === "paystack" && c.payment_method !== "Paystack") return false;
+  if (filters.channelFilter === "manual" && c.payment_method === "Paystack") return false;
 
   if (filters.statusFilter !== "all" && c.status !== filters.statusFilter) {
     return false;

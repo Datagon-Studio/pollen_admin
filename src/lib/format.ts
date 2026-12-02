@@ -30,3 +30,10 @@ export function formatMonthKey(key: string): string {
     d
   );
 }
+
+/** Display channel for contributions: Paystack vs Manual. */
+export function contributionChannelLabel(
+  paymentMethod: string | null | undefined
+): "Paystack" | "Manual" {
+  return paymentMethod === "Paystack" ? "Paystack" : "Manual";
+}
