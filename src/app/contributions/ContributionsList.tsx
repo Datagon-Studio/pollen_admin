@@ -27,6 +27,7 @@ const CONTRIBUTION_EXPORT_COLUMNS: ExportColumn<AdminContributionRow>[] = [
   { header: "Fund", value: (c) => c.fund_name || "Fund" },
   { header: "Amount (GHS)", value: (c) => formatAmount(c.amount) },
   { header: "Channel", value: (c) => contributionChannelLabel(c.payment_method) },
+  { header: "Comment", value: (c) => c.comment || "" },
   { header: "Status", value: (c) => c.status },
   { header: "Reference", value: (c) => c.payment_reference || "" },
 ];
@@ -113,6 +114,8 @@ export default function ContributionsList() {
         return row.amount;
       case "channel":
         return contributionChannelLabel(row.payment_method);
+      case "comment":
+        return row.comment || "";
       case "status":
         return row.status;
       case "reference":
@@ -297,6 +300,7 @@ export default function ContributionsList() {
                   <SortableTh label="Fund" column="fund" sortColumn={contributionSort.sortColumn} sortDirection={contributionSort.sortDirection} onSort={contributionSort.onSort} />
                   <SortableTh label="Amount (GHS)" column="amount" align="right" sortColumn={contributionSort.sortColumn} sortDirection={contributionSort.sortDirection} onSort={contributionSort.onSort} />
                   <SortableTh label="Channel" column="channel" sortColumn={contributionSort.sortColumn} sortDirection={contributionSort.sortDirection} onSort={contributionSort.onSort} />
+                  <SortableTh label="Comment" column="comment" sortColumn={contributionSort.sortColumn} sortDirection={contributionSort.sortDirection} onSort={contributionSort.onSort} />
                   <SortableTh label="Status" column="status" sortColumn={contributionSort.sortColumn} sortDirection={contributionSort.sortDirection} onSort={contributionSort.onSort} />
                   <SortableTh label="Reference" column="reference" sortColumn={contributionSort.sortColumn} sortDirection={contributionSort.sortDirection} onSort={contributionSort.onSort} />
                 </tr>
@@ -304,7 +308,7 @@ export default function ContributionsList() {
               <tbody>
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="p-6">
+                    <td colSpan={9} className="p-6">
                       <EmptyState
                         illustration={hasActiveFilters ? "file-searching" : "empty-mailbox"}
                         size="table"
@@ -361,6 +365,11 @@ export default function ContributionsList() {
                       <td className="p-3">
                         {contributionChannelLabel(c.payment_method)}
                       </td>
+                      <td className="p-3 max-w-[220px]">
+                        <span className="block truncate text-muted-foreground" title={c.comment || undefined}>
+                          {c.comment || "—"}
+                        </span>
+                      </td>
                       <td className="p-3">
                         <StatusBadge
                           status={
@@ -415,6 +424,7 @@ function matchesContributionFilters(
       c.payment_reference ?? "",
       c.account_name ?? "",
       c.fund_name ?? "",
+      c.comment ?? "",
     ]
       .join(" ")
       .toLowerCase();

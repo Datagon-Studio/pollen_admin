@@ -35,6 +35,8 @@ export function ContributionTable({
         return row.amount;
       case "channel":
         return contributionChannelLabel(row.payment_method);
+      case "comment":
+        return row.comment || "";
       case "status":
         return row.status;
       default:
@@ -71,6 +73,7 @@ export function ContributionTable({
             <SortableTh label="Fund" column="fund" sortColumn={rowSort.sortColumn} sortDirection={rowSort.sortDirection} onSort={rowSort.onSort} />
             <SortableTh label="Amount (GHS)" column="amount" align="right" sortColumn={rowSort.sortColumn} sortDirection={rowSort.sortDirection} onSort={rowSort.onSort} />
             <SortableTh label="Channel" column="channel" sortColumn={rowSort.sortColumn} sortDirection={rowSort.sortDirection} onSort={rowSort.onSort} />
+            <SortableTh label="Comment" column="comment" sortColumn={rowSort.sortColumn} sortDirection={rowSort.sortDirection} onSort={rowSort.onSort} />
             <SortableTh label="Status" column="status" sortColumn={rowSort.sortColumn} sortDirection={rowSort.sortDirection} onSort={rowSort.onSort} />
           </tr>
         </thead>
@@ -108,6 +111,11 @@ export function ContributionTable({
               </td>
               <td className="p-3 text-right tabular-nums">{formatAmount(c.amount)}</td>
               <td className="p-3">{contributionChannelLabel(c.payment_method)}</td>
+              <td className="p-3 max-w-[220px]">
+                <span className="block truncate text-muted-foreground" title={c.comment || undefined}>
+                  {c.comment || "—"}
+                </span>
+              </td>
               <td className="p-3">
                 <StatusBadge
                   status={

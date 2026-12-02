@@ -45,6 +45,7 @@ const REPORT_RECORD_EXPORT_COLUMNS: ExportColumn<AdminContributionRow>[] = [
   { header: "Fund", value: (c) => c.fund_name || "Fund" },
   { header: "Amount (GHS)", value: (c) => formatAmount(c.amount) },
   { header: "Channel", value: (c) => (c.payment_method === "Paystack" ? "Paystack" : "Manual") },
+  { header: "Comment", value: (c) => c.comment || "" },
   { header: "Status", value: (c) => c.status },
   { header: "Reference", value: (c) => c.payment_reference || "" },
 ];
